@@ -54,6 +54,34 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 не добавляйте `.env` в Git. После изменения ключа перезапустите сервер;
 ранее выданные токены перестанут работать.
 
+## Первый пользователь
+
+После применения миграций создайте администратора из папки `backend`.
+Если сервер уже запущен, откройте второй терминал.
+
+Windows:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.cli create-user --email admin@example.com --full-name "Администратор" --role admin
+```
+
+macOS / Linux (с активированным окружением):
+
+```bash
+python -m app.cli create-user --email admin@example.com --full-name "Администратор" --role admin
+```
+
+Замените email и имя своими. Команда запросит пароль (минимум 8 символов);
+при вводе символы не отображаются.
+
+Для входа откройте Swagger, выполните `POST /api/auth/login` со своим email
+и паролем. Скопируйте `access_token`, нажмите **Authorize** и вставьте токен.
+Текущего пользователя можно проверить через `GET /api/auth/me`.
+
+Обычных пользователей можно регистрировать через `POST /api/auth/register` —
+они получают роль `team_rep`. Администратор назначает остальные роли через
+`PATCH /api/users/{id}/role`.
+
 - Swagger: http://localhost:8000/docs
 - Проверка сервера и БД: http://localhost:8000/api/health
 
