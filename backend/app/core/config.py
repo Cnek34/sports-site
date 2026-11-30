@@ -1,7 +1,8 @@
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 # backend/.env — путь не зависит от рабочей папки (запуск из PyCharm, из корня репозитория и т.д.)
@@ -16,8 +17,19 @@ class Settings(BaseSettings):
     app_name: str = "Sports Site API"
     debug: bool = False
 
-    database_url: str = "postgresql+asyncpg://sports:sports@localhost:5432/sports_site"
-    test_database_url: str = "postgresql+asyncpg://sports:sports@localhost:5432/sports_site_test"
+    database_url: str = "sqlite+aiosqlite:///./sports_site.db"
+    test_database_url: str = "sqlite+aiosqlite:///./sports_site_test.db"
+
+    @field_validator("database_url", "test_database_url")
+    @classmethod
+    def resolve_sqlite_path(cls, value: str) -> str:
+        url = make_url(value)
+        if url.get_backend_name() == "sqlite" and url.database not in (None, "", ":memory:"):
+            path = Path(url.database)
+            if not path.is_absolute():
+                path = BACKEND_DIR / path
+            url = url.set(database=path.resolve().as_posix())
+        return url.render_as_string(hide_password=False)
 
     # Адреса фронтенда, которым разрешены запросы к API (CORS)
     cors_origins: list[str] = ["http://localhost:5173"]

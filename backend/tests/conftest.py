@@ -6,12 +6,13 @@ from alembic import command
 from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
 from app.core.security import create_access_token
 from app.db.base import Base
+from app.db.engine import make_engine
 from app.db.session import get_session
 from app.main import app
 from app.models import User
@@ -21,13 +22,15 @@ from app.services.users import create_user
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 # Тесты работают с отдельной базой, чтобы не портить данные разработки
-test_engine = create_async_engine(settings.test_database_url, poolclass=NullPool)
+test_engine = make_engine(settings.test_database_url, poolclass=NullPool)
 TestSession = async_sessionmaker(test_engine, expire_on_commit=False)
 
 
 @pytest.fixture(scope="session", autouse=True)
 def migrate_test_db() -> None:
     """Пересоздаёт схему миграциями: заодно проверяет, что upgrade и downgrade работают."""
+    if settings.database_url == settings.test_database_url:
+        raise RuntimeError("Тестовая и рабочая БД должны быть разными")
     cfg = Config(BACKEND_DIR / "alembic.ini")
     cfg.set_main_option("sqlalchemy.url", settings.test_database_url.replace("%", "%%"))
     command.downgrade(cfg, "base")
@@ -39,7 +42,11 @@ async def clean_tables() -> AsyncIterator[None]:
     yield
     tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
     async with test_engine.begin() as conn:
-        await conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+        if test_engine.dialect.name == "sqlite":
+            for table in reversed(Base.metadata.sorted_tables):
+                await conn.execute(table.delete())
+        else:
+            await conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
 
 
 async def override_get_session() -> AsyncIterator[AsyncSession]:
