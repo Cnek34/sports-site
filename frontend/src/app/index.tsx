@@ -7,7 +7,7 @@ import AppRouter from './routes/AppRouter';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename="/sports-site">
       <AppRouter />
     </BrowserRouter>
   </StrictMode>,
