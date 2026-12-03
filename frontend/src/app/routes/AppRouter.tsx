@@ -22,7 +22,6 @@ import TeamComposition from '@widgets/teamComposition';
 import TeamMatches from '@widgets/teamMatches';
 
 const AppRouter = () => {
-    const isAuth = false;
 
     return (
         <Routes>
